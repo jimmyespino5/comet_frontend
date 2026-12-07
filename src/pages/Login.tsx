@@ -5,6 +5,9 @@ import type { LoginCredentials } from '../types/auth';
 import { api } from '../services/api'; // Importamos la instancia configurada
 import { Button, Input } from '../components/ui';
 
+// Sitio principal del Centro Juvenil (se puede cambiar con VITE_SITE_URL al compilar)
+const SITE_URL = import.meta.env.VITE_SITE_URL ?? 'https://www.cjdonboscoboleita.com';
+
 interface LoginProps {
   /** Si se pasa, muestra el enlace para crear una cuenta de delegado */
   onShowRegister?: () => void;
@@ -161,6 +164,15 @@ export const Login: React.FC<LoginProps> = ({ onShowRegister, onShowForgot }) =>
               {isLoading ? 'Iniciando sesión...' : 'Ingresar al Panel'}
             </Button>
           </form>
+
+          <p className="mt-6 text-center text-xs">
+            <a
+              href={SITE_URL}
+              className="text-slate-400 hover:text-slate-200 transition rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              ← Volver al sitio del Centro Juvenil Don Bosco
+            </a>
+          </p>
 
           {onShowRegister && (
             <p className="mt-6 text-center text-sm text-slate-400">

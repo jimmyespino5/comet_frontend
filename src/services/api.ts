@@ -2,7 +2,11 @@ import axios from 'axios';
 import { useAuthStore } from '../store/useAuthStore';
 
 export const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000/', // Reemplaza con la URL de tu backend Laravel
+  // La dirección del backend:
+  //  - si defines VITE_API_URL al compilar, se usa esa
+  //  - en tu computador (npm run dev) usa el servidor local de Laravel
+  //  - en producción usa el mismo dominio del frontend: Nginx envía /api a Laravel
+  baseURL: import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://127.0.0.1:8000/' : ''),
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
