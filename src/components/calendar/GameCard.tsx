@@ -13,9 +13,11 @@ interface GameCardProps {
   onResult: (game: CalendarGame) => void;
   onEdit: (game: CalendarGame) => void;
   onDelete: (game: CalendarGame) => void;
+  /** Abre la crónica del partido (disponible cuando ya empezó) */
+  onChronicle?: (game: CalendarGame) => void;
 }
 
-export const GameCard: React.FC<GameCardProps> = ({ game, isMine, canManage, onResult, onEdit, onDelete }) => {
+export const GameCard: React.FC<GameCardProps> = ({ game, isMine, canManage, onResult, onEdit, onDelete, onChronicle }) => {
   const status = GAME_STATUS[game.status];
   const showScore = game.status === 'completed' || game.status === 'in_progress';
 
@@ -26,8 +28,19 @@ export const GameCard: React.FC<GameCardProps> = ({ game, isMine, canManage, onR
       }`}
     >
       <div className="flex items-center gap-2 flex-wrap">
-        <Badge tone={status.tone}>{status.label}</Badge>
+        {game.status === 'in_progress' ? (
+          <Badge tone="red">
+            <span
+              aria-hidden="true"
+              className="inline-block w-2 h-2 rounded-full bg-red-400 animate-pulse motion-reduce:animate-none mr-1.5"
+            />
+            En vivo
+          </Badge>
+        ) : (
+          <Badge tone={status.tone}>{status.label}</Badge>
+        )}
         {game.group && <Badge>{game.group.name}</Badge>}
+        {game.decides_winner && <Badge tone="amber">Eliminatoria</Badge>}
         {isMine && <Badge tone="emerald">Tu equipo</Badge>}
       </div>
 
@@ -35,8 +48,18 @@ export const GameCard: React.FC<GameCardProps> = ({ game, isMine, canManage, onR
         <TeamBadge team={game.home_registration.team} />
 
         {showScore ? (
-          <div className="text-2xl font-extrabold text-white tabular-nums whitespace-nowrap" aria-label="Marcador">
-            {game.home_score} <span className="text-slate-500">-</span> {game.away_score}
+          <div className="text-center">
+            <div className="text-2xl font-extrabold text-white tabular-nums whitespace-nowrap" aria-label="Marcador">
+              {game.home_score} <span className="text-slate-500">-</span> {game.away_score}
+            </div>
+            {game.decides_winner &&
+              game.home_score === game.away_score &&
+              game.home_penalties !== null &&
+              game.away_penalties !== null && (
+                <div className="text-xs text-amber-300 tabular-nums" aria-label="Resultado de los penales">
+                  ({game.home_penalties}-{game.away_penalties} pen.)
+                </div>
+              )}
           </div>
         ) : (
           <div className="text-sm font-bold text-slate-500">VS</div>
@@ -55,6 +78,14 @@ export const GameCard: React.FC<GameCardProps> = ({ game, isMine, canManage, onR
           </span>
         )}
       </div>
+
+      {onChronicle && game.status !== 'scheduled' && (
+        <div className="flex justify-center">
+          <Button size="sm" variant={game.status === 'in_progress' ? 'primary' : 'secondary'} onClick={() => onChronicle(game)}>
+            {game.status === 'in_progress' ? '🔴 Seguir en vivo' : '📰 Ver crónica'}
+          </Button>
+        </div>
+      )}
 
       {canManage && (
         <div className="flex flex-wrap gap-2 justify-center pt-3 border-t border-slate-800">

@@ -1,3 +1,8 @@
+# Reemplaza .github/workflows/deploy.yml del repositorio del FRONTEND.
+# Es tu mismo workflow, con estos cambios:
+#  - npm ci en lugar de npm install: instala exactamente lo del package-lock.json (más repetible)
+#  - VITE_API_URL vacío: el frontend le habla a su mismo dominio (Nginx envía /api a Laravel)
+
 name: Deploy React Frontend
 
 on:
@@ -16,10 +21,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - name: Instalar dependencias y compilar
+        env:
+          VITE_API_URL: ""
+          VITE_SITE_URL: "https://www.cjdonboscoboleita.com"
         run: |
-          npm install
+          npm ci
           npm run build
 
       - name: Subir archivos al Droplet por SSH
@@ -29,6 +38,6 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          source: "dist/*" # Cambia "build/*" a "build/*" si usas Create React App en vez de Vite
+          source: "dist/*"
           target: "/var/www/comet-app/frontend"
           strip_components: 1

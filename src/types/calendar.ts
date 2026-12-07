@@ -34,6 +34,10 @@ export interface CalendarGame {
   status: GameStatus;
   group_id: number | null;
   group?: CalendarGroup | null;
+  /** Partido de eliminatoria: no puede terminar empatado */
+  decides_winner: boolean;
+  home_penalties: number | null;
+  away_penalties: number | null;
   home_registration: CalendarRegistration;
   away_registration: CalendarRegistration;
 }
@@ -46,6 +50,8 @@ export interface CalendarRound {
   /** null = borrador (solo lo ve el admin) */
   published_at: string | null;
   games: CalendarGame[];
+  /** Equipos que pasan directo a la siguiente ronda de la fase final */
+  byes?: { id: number; registration_id: number; bracket_slot: number; registration: { team: CalendarTeam } }[];
 }
 
 export interface CalendarData {

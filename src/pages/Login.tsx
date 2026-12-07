@@ -8,9 +8,11 @@ import { Button, Input } from '../components/ui';
 interface LoginProps {
   /** Si se pasa, muestra el enlace para crear una cuenta de delegado */
   onShowRegister?: () => void;
+  /** Si se pasa, el enlace "¿Olvidaste tu contraseña?" abre la pantalla de recuperación por correo */
+  onShowForgot?: () => void;
 }
 
-export const Login: React.FC<LoginProps> = ({ onShowRegister }) => {
+export const Login: React.FC<LoginProps> = ({ onShowRegister, onShowForgot }) => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const setAuth = useAuthStore((state) => state.setAuth);
@@ -126,12 +128,15 @@ export const Login: React.FC<LoginProps> = ({ onShowRegister }) => {
               placeholder="••••••••"
               error={errors.password?.message}
               labelAction={
-                <a
-                  href="#forgot"
-                  className="text-xs text-emerald-400 hover:text-emerald-300 transition rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                >
-                  ¿Olvidaste tu contraseña?
-                </a>
+                onShowForgot && (
+                  <button
+                    type="button"
+                    onClick={onShowForgot}
+                    className="text-xs text-emerald-400 hover:text-emerald-300 transition rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                )
               }
               {...register('password', {
                 required: 'La contraseña es obligatoria',

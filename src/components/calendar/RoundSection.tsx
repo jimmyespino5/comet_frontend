@@ -19,6 +19,7 @@ interface RoundSectionProps {
   onEditGame: (round: CalendarRound, game: CalendarGame) => void;
   onResult: (game: CalendarGame) => void;
   onDeleteGame: (game: CalendarGame) => void;
+  onChronicle?: (game: CalendarGame) => void;
 }
 
 const dateRange = (games: CalendarGame[]): string | null => {
@@ -41,6 +42,7 @@ export const RoundSection: React.FC<RoundSectionProps> = ({
   onEditGame,
   onResult,
   onDeleteGame,
+  onChronicle,
 }) => {
   const range = dateRange(round.games);
 
@@ -76,6 +78,13 @@ export const RoundSection: React.FC<RoundSectionProps> = ({
         )}
       </div>
 
+      {round.byes && round.byes.length > 0 && (
+        <p className="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
+          <span className="font-semibold">Pasan directo a la siguiente ronda: </span>
+          {round.byes.map((bye) => bye.registration.team.name).join(', ')}
+        </p>
+      )}
+
       {games.length === 0 ? (
         <p className="text-sm text-slate-400 bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
           {round.games.length === 0 ? 'Esta jornada aún no tiene partidos.' : 'Ningún partido coincide con los filtros.'}
@@ -91,6 +100,7 @@ export const RoundSection: React.FC<RoundSectionProps> = ({
               onResult={onResult}
               onEdit={(g) => onEditGame(round, g)}
               onDelete={onDeleteGame}
+              onChronicle={onChronicle}
             />
           ))}
         </div>

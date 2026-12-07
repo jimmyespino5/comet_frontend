@@ -12,6 +12,8 @@ export interface User {
   role_id?: number;
   /** Roles de Spatie: es lo que devuelve /api/login (con $user->load('roles')) */
   roles?: { id: number; name: string }[];
+  /** La cuenta tiene una contraseña temporal: debe cambiarla antes de usar el sistema */
+  must_change_password?: boolean;
 }
 
 export interface AuthResponse {

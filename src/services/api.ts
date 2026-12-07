@@ -29,6 +29,10 @@ api.interceptors.response.use(
       useAuthStore.getState().logout();
       window.location.href = '/'; // Redirige al login si el token expira o es inválido
     }
+    // El servidor bloquea la API mientras la contraseña sea temporal: se muestra la pantalla de cambio
+    if (error.response?.status === 403 && error.response.data?.code === 'password_change_required') {
+      useAuthStore.getState().requirePasswordChange();
+    }
     return Promise.reject(error);
   }
 );

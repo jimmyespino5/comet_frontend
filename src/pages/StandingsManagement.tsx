@@ -9,6 +9,8 @@ import { StandingsTable } from '../components/standings/StandingsTable';
 import { RulesForm } from '../components/standings/RulesForm';
 import type { RulesPayload } from '../components/standings/RulesForm';
 import { TieBreakForm } from '../components/standings/TieBreakForm';
+import { ScorersTable } from '../components/standings/ScorersTable';
+import type { Scorer } from '../components/standings/ScorersTable';
 
 type TieScope = 'group' | 'wildcard';
 
@@ -24,6 +26,7 @@ export const StandingsManagement: React.FC = () => {
   const { tournaments, tournamentId, setTournamentId, isLoadingList } = useTournamentPicker();
 
   const [data, setData] = useState<StandingsData | null>(null);
+  const [scorers, setScorers] = useState<Scorer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [tieModal, setTieModal] = useState<TieItem | null>(null);
@@ -32,6 +35,14 @@ export const StandingsManagement: React.FC = () => {
     try {
       const response = await api.get(`/api/tournaments/${id}/standings`);
       setData(response.data);
+
+      // Los goleadores no deben impedir que se vean las posiciones si fallan
+      try {
+        const scorersResponse = await api.get(`/api/tournaments/${id}/scorers`);
+        setScorers(scorersResponse.data.scorers);
+      } catch {
+        setScorers([]);
+      }
     } catch (err: any) {
       setData(null);
       alert(err.response?.data?.message || 'No se pudo cargar la tabla de posiciones.');
@@ -311,6 +322,8 @@ export const StandingsManagement: React.FC = () => {
               <span aria-hidden="true">✋</span> Orden definido manualmente
             </li>
           </ul>
+
+          <ScorersTable scorers={scorers} />
         </>
       )}
 

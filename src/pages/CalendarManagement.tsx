@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { useTournamentStore } from '../store/useTournamentStore';
 import { useIsAdmin } from '../hooks/useIsAdmin';
+import { usePolling } from '../hooks/usePolling';
 import type {
   CalendarData,
   CalendarGame,
@@ -20,6 +21,10 @@ import type { ResultPayload } from '../components/calendar/ResultForm';
 import { GenerateForm } from '../components/calendar/GenerateForm';
 import type { GeneratePayload } from '../components/calendar/GenerateForm';
 import { GroupsManager } from '../components/calendar/GroupsManager';
+import { KnockoutWizard } from '../components/knockout/KnockoutWizard';
+import type { KnockoutRoundPayload } from '../types/knockout';
+import type { LiveGame } from '../types/live';
+import { MatchChronicle } from '../components/live/MatchChronicle';
 
 export const CalendarManagement: React.FC = () => {
   const isAdmin = useIsAdmin();
@@ -41,6 +46,8 @@ export const CalendarManagement: React.FC = () => {
   const [gameModal, setGameModal] = useState<{ round: CalendarRound; game: CalendarGame | null } | null>(null);
   const [resultGame, setResultGame] = useState<CalendarGame | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [knockoutOpen, setKnockoutOpen] = useState(false);
+  const [chronicleGameId, setChronicleGameId] = useState<number | null>(null);
   const [groupsOpen, setGroupsOpen] = useState(false);
 
   // ---------- Carga de datos ----------
@@ -110,6 +117,60 @@ export const CalendarManagement: React.FC = () => {
       return false;
     }
   };
+
+  // ---------- Marcadores en vivo ----------
+  // Cada 15 segundos se consultan los partidos en juego y se actualizan sus marcadores sin recargar.
+  // Si un partido en juego deja de aparecer (terminó), se recarga el calendario para ver su resultado final.
+  const calendarRef = useRef(calendar);
+  calendarRef.current = calendar;
+
+  const syncLive = async () => {
+    const current = calendarRef.current;
+    if (!current || tournamentId === null) return;
+
+    const response = await api.get(`/api/tournaments/${tournamentId}/live`);
+    const liveById = new Map<number, LiveGame>((response.data.games as LiveGame[]).map((game) => [game.id, game]));
+
+    const finishedSinceLastCheck = current.rounds.some(
+      (round) =>
+        !!round.published_at && round.games.some((game) => game.status === 'in_progress' && !liveById.has(game.id))
+    );
+    if (finishedSinceLastCheck) {
+      await refresh();
+      return;
+    }
+
+    let changed = false;
+    const rounds = current.rounds.map((round) => ({
+      ...round,
+      games: round.games.map((game) => {
+        const live = liveById.get(game.id);
+        if (
+          !live ||
+          (live.status === game.status &&
+            live.home_score === game.home_score &&
+            live.away_score === game.away_score &&
+            live.home_penalties === game.home_penalties &&
+            live.away_penalties === game.away_penalties)
+        ) {
+          return game;
+        }
+        changed = true;
+        return {
+          ...game,
+          status: live.status,
+          home_score: live.home_score,
+          away_score: live.away_score,
+          home_penalties: live.home_penalties,
+          away_penalties: live.away_penalties,
+        };
+      }),
+    }));
+
+    if (changed) setCalendar({ ...current, rounds });
+  };
+
+  usePolling(syncLive, 15_000, tournamentId !== null && !isLoading);
 
   // ---------- Filtros ----------
   const mineIds = useMemo(() => new Set(calendar?.my_registration_ids ?? []), [calendar]);
@@ -195,6 +256,19 @@ export const CalendarManagement: React.FC = () => {
     return ok;
   };
 
+  const createKnockoutRound = async (payload: KnockoutRoundPayload): Promise<boolean> => {
+    let message = '';
+    const ok = await run(async () => {
+      const response = await api.post(`/api/tournaments/${tournamentId}/knockout/rounds`, payload);
+      message = response.data.message;
+    }, 'No se pudo crear la ronda de la fase final.');
+    if (ok) {
+      setKnockoutOpen(false);
+      alert(message);
+    }
+    return ok;
+  };
+
   const generateCalendar = async (payload: GeneratePayload): Promise<boolean> => {
     let message = '';
     const ok = await run(async () => {
@@ -221,6 +295,9 @@ export const CalendarManagement: React.FC = () => {
       </Button>
       <Button variant="secondary" size="sm" onClick={() => setGenerateOpen(true)}>
         ⚡ Generar calendario
+      </Button>
+      <Button variant="secondary" size="sm" onClick={() => setKnockoutOpen(true)}>
+        🏆 Fase final
       </Button>
       <Button variant="secondary" size="sm" onClick={() => setRoundModal({ round: null })}>
         ➕ Nueva jornada
@@ -363,6 +440,7 @@ export const CalendarManagement: React.FC = () => {
               onEditGame={(r, g) => setGameModal({ round: r, game: g })}
               onResult={setResultGame}
               onDeleteGame={deleteGame}
+              onChronicle={(game) => setChronicleGameId(game.id)}
             />
           );
         })}
@@ -417,6 +495,33 @@ export const CalendarManagement: React.FC = () => {
       >
         {generateOpen && (
           <GenerateForm hasGroups={groups.length > 0} onSubmit={generateCalendar} onCancel={() => setGenerateOpen(false)} />
+        )}
+      </Modal>
+
+      {/* Crónica del partido: la ven delegados y admin */}
+      <Modal
+        open={chronicleGameId !== null}
+        onClose={() => setChronicleGameId(null)}
+        title="Crónica del partido"
+        size="lg"
+      >
+        {chronicleGameId !== null && <MatchChronicle gameId={chronicleGameId} />}
+      </Modal>
+
+      <Modal
+        open={knockoutOpen}
+        onClose={() => setKnockoutOpen(false)}
+        title="Fase final"
+        description="Arma los cruces con los equipos clasificados y luego con los ganadores de cada ronda."
+        size="lg"
+      >
+        {knockoutOpen && tournamentId !== null && (
+          <KnockoutWizard
+            tournamentId={tournamentId}
+            rounds={rounds}
+            onSubmit={createKnockoutRound}
+            onCancel={() => setKnockoutOpen(false)}
+          />
         )}
       </Modal>
 
