@@ -170,7 +170,7 @@ export const Login: React.FC<LoginProps> = ({ onShowRegister, onShowForgot }) =>
               href={SITE_URL}
               className="text-slate-400 hover:text-slate-200 transition rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
-              ← Volver al sitio del Centro Juvenil Don Bosco
+              ← Volver al sitio del Centro Juvenil Don Bosco. 
             </a>
           </p>
 
