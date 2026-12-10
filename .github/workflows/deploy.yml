@@ -1,7 +1,8 @@
 # Reemplaza .github/workflows/deploy.yml del repositorio del FRONTEND.
 # Es tu mismo workflow, con estos cambios:
-#  - npm ci en lugar de npm install: instala exactamente lo del package-lock.json (más repetible)
 #  - VITE_API_URL vacío: el frontend le habla a su mismo dominio (Nginx envía /api a Laravel)
+#  - se mantiene "npm install": "npm ci" falla si el package-lock.json se generó en Windows
+#    (le faltan paquetes opcionales de Linux como @emnapi/core)
 
 name: Deploy React Frontend
 
@@ -28,7 +29,7 @@ jobs:
           VITE_API_URL: ""
           VITE_SITE_URL: "https://www.cjdonboscoboleita.com"
         run: |
-          npm ci
+          npm install
           npm run build
 
       - name: Subir archivos al Droplet por SSH
