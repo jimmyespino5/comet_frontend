@@ -23,6 +23,14 @@ export interface SuggestedBye {
   registration_id: number;
 }
 
+/** Partido opcional por el tercer puesto: lo juegan los perdedores de las semifinales */
+export interface ThirdPlaceInfo {
+  home_registration_id: number;
+  away_registration_id: number;
+  home: CalendarTeam;
+  away: CalendarTeam;
+}
+
 export interface KnockoutSuggestion {
   ready: boolean;
   messages: string[];
@@ -33,6 +41,9 @@ export interface KnockoutSuggestion {
   pairs: SuggestedPair[];
   byes: SuggestedBye[];
   champion: CalendarTeam | null;
+  third_place: ThirdPlaceInfo | null;
+  /** Ronda de la final, si ya existe: el tercer puesto se puede agregar ahí */
+  target_round: { id: number; name: string } | null;
 }
 
 export interface KnockoutRoundPayload {
@@ -42,5 +53,18 @@ export interface KnockoutRoundPayload {
   start_date: string;
   match_time: string;
   slot_minutes: number;
+  venue: string | null;
+  /** Incluye también el partido por el tercer puesto (opcional) */
+  third_place?: { home_registration_id: number; away_registration_id: number };
+}
+
+export interface ThirdPlacePayload {
+  home_registration_id: number;
+  away_registration_id: number;
+  /** Ronda a la que se agrega; null = crear una ronda aparte */
+  round_id: number | null;
+  name: string | null;
+  start_date: string;
+  match_time: string;
   venue: string | null;
 }

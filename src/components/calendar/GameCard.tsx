@@ -40,7 +40,11 @@ export const GameCard: React.FC<GameCardProps> = ({ game, isMine, canManage, onR
           <Badge tone={status.tone}>{status.label}</Badge>
         )}
         {game.group && <Badge>{game.group.name}</Badge>}
-        {game.decides_winner && <Badge tone="amber">Eliminatoria</Badge>}
+        {game.is_third_place ? (
+          <Badge tone="amber">Tercer puesto</Badge>
+        ) : (
+          game.decides_winner && <Badge tone="amber">Eliminatoria</Badge>
+        )}
         {isMine && <Badge tone="emerald">Tu equipo</Badge>}
       </div>
 

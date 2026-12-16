@@ -36,6 +36,8 @@ export interface CalendarGame {
   group?: CalendarGroup | null;
   /** Partido de eliminatoria: no puede terminar empatado */
   decides_winner: boolean;
+  /** Partido opcional por el tercer puesto */
+  is_third_place: boolean;
   home_penalties: number | null;
   away_penalties: number | null;
   home_registration: CalendarRegistration;

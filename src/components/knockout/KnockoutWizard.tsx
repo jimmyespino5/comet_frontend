@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import type { CalendarRound } from '../../types/calendar';
-import type { KnockoutMethod, KnockoutRoundPayload, KnockoutSuggestion, PoolEntry } from '../../types/knockout';
+import type { KnockoutMethod, KnockoutRoundPayload, KnockoutSuggestion, PoolEntry, ThirdPlacePayload } from '../../types/knockout';
 import { Button, Input, Select } from '../ui';
 import { roundTitle } from '../calendar/RoundSection';
 
@@ -9,6 +9,7 @@ interface KnockoutWizardProps {
   tournamentId: number;
   rounds: CalendarRound[];
   onSubmit: (payload: KnockoutRoundPayload) => Promise<boolean>;
+  onSubmitThirdPlace: (payload: ThirdPlacePayload) => Promise<boolean>;
   onCancel: () => void;
 }
 
@@ -36,11 +37,17 @@ const entryLabel = (entry: PoolEntry): string => {
  * Asistente de la fase final: propone los cruces (desde los clasificados o desde los ganadores de la ronda anterior)
  * y deja ajustarlos antes de crear la ronda. La ronda nace en borrador.
  */
-export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, rounds, onSubmit, onCancel }) => {
+export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, rounds, onSubmit, onSubmitThirdPlace, onCancel }) => {
   const knockoutRounds = rounds
-    .filter((round) => round.games.some((game) => game.decides_winner))
+    .filter((round) => round.games.some((game) => game.decides_winner && !game.is_third_place))
     .sort((a, b) => a.round_number - b.round_number);
   const lastKnockout = knockoutRounds[knockoutRounds.length - 1];
+
+  // El tercer puesto se ofrece tras una ronda de 2 partidos (semifinales), mientras no exista ya uno
+  const thirdPlaceExists = rounds.some((round) => round.games.some((game) => game.is_third_place));
+  const thirdPlaceRounds = thirdPlaceExists
+    ? []
+    : knockoutRounds.filter((round) => round.games.filter((game) => game.decides_winner && !game.is_third_place).length === 2);
 
   const [source, setSource] = useState<string>(lastKnockout ? `round:${lastKnockout.id}` : 'groups');
   const [requestedMethod, setRequestedMethod] = useState<KnockoutMethod | null>(null);
@@ -52,6 +59,8 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
   const [matchTime, setMatchTime] = useState('19:00');
   const [slotMinutes, setSlotMinutes] = useState('60');
   const [venue, setVenue] = useState('');
+  const [includeThirdPlace, setIncludeThirdPlace] = useState(false);
+  const [addToFinalRound, setAddToFinalRound] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +71,8 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
       setIsLoading(true);
       setError(null);
       try {
-        const [kind, roundId] = source.split(':');
+        const [rawKind, roundId] = source.split(':');
+        const kind = rawKind === 'third' ? 'third_place' : rawKind;
         const response = await api.get(`/api/tournaments/${tournamentId}/knockout/suggestion`, {
           params: {
             source: kind,
@@ -75,6 +85,8 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
         const data: KnockoutSuggestion = response.data;
         setSuggestion(data);
         setName(data.round_name ?? '');
+        setIncludeThirdPlace(false);
+        setAddToFinalRound(true);
         setPairs(
           data.pairs.map((pair) => ({
             slot: pair.slot,
@@ -99,6 +111,7 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
     };
   }, [tournamentId, source, requestedMethod]);
 
+  const isThirdMode = source.startsWith('third:');
   const byeIds = new Set((suggestion?.byes ?? []).map((bye) => bye.registration_id));
   const poolById = new Map((suggestion?.pool ?? []).map((entry) => [entry.registration_id, entry]));
   const selectable = (suggestion?.pool ?? []).filter((entry) => !byeIds.has(entry.registration_id));
@@ -108,6 +121,29 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
 
   const submit = async () => {
     if (!suggestion) return;
+
+    // Partido por el tercer puesto, solo
+    if (isThirdMode) {
+      const pair = suggestion.pairs[0];
+      if (!pair) return;
+      if (!startDate) return setError('Indica la fecha del partido.');
+      setError(null);
+
+      const target = suggestion.target_round && addToFinalRound ? suggestion.target_round.id : null;
+
+      setBusy(true);
+      await onSubmitThirdPlace({
+        home_registration_id: pair.home_registration_id,
+        away_registration_id: pair.away_registration_id,
+        round_id: target,
+        name: target ? null : name.trim() || null,
+        start_date: startDate,
+        match_time: matchTime,
+        venue: venue.trim() || null,
+      });
+      setBusy(false);
+      return;
+    }
 
     const chosen = pairs.flatMap((pair) => [pair.home, pair.away]);
     if (chosen.some((id) => id === '')) return setError('Elige los dos equipos de cada partido.');
@@ -129,6 +165,14 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
       match_time: matchTime,
       slot_minutes: Number(slotMinutes) || 60,
       venue: venue.trim() || null,
+      ...(includeThirdPlace && suggestion.third_place
+        ? {
+            third_place: {
+              home_registration_id: suggestion.third_place.home_registration_id,
+              away_registration_id: suggestion.third_place.away_registration_id,
+            },
+          }
+        : {}),
     });
     setBusy(false);
   };
@@ -148,6 +192,11 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
           {knockoutRounds.map((round) => (
             <option key={round.id} value={`round:${round.id}`}>
               Siguiente fase, tras «{roundTitle(round)}»
+            </option>
+          ))}
+          {thirdPlaceRounds.map((round) => (
+            <option key={`third-${round.id}`} value={`third:${round.id}`}>
+              Partido por el tercer puesto (opcional), tras «{roundTitle(round)}»
             </option>
           ))}
         </Select>
@@ -193,7 +242,7 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
         </ul>
       )}
 
-      {!isLoading && suggestion?.ready && (
+      {!isLoading && suggestion?.ready && !isThirdMode && (
         <>
           {suggestion.byes.length > 0 && (
             <p className="text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-3">
@@ -240,6 +289,25 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
             ))}
           </div>
 
+          {suggestion.third_place && (
+            <label className="flex items-start gap-3 bg-slate-950 border border-slate-800 rounded-xl p-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeThirdPlace}
+                onChange={(e) => setIncludeThirdPlace(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded bg-slate-900 border-slate-700 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span className="text-sm text-slate-200">
+                <span className="font-semibold">Jugar también el partido por el tercer puesto</span>
+                <span className="block text-xs text-slate-400 mt-0.5">
+                  {suggestion.third_place.home.name} vs {suggestion.third_place.away.name} (los perdedores de las semifinales).
+                  Es opcional y se programa antes de la final. Si no se va a jugar, déjalo sin marcar: también podrás
+                  crearlo después.
+                </span>
+              </span>
+            </label>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Nombre de la ronda" value={name} onChange={(e) => setName(e.target.value)} />
             <Input label="Fecha" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
@@ -261,6 +329,46 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
         </>
       )}
 
+      {!isLoading && suggestion?.ready && isThirdMode && suggestion.pairs[0] && (
+        <>
+          <div className="border border-slate-800 rounded-xl p-4 bg-slate-950 text-center">
+            <p className="text-xs text-slate-400 mb-1">Partido por el tercer puesto</p>
+            <p className="text-base font-bold text-white">
+              {poolById.get(suggestion.pairs[0].home_registration_id)?.team.name}{' '}
+              <span className="text-slate-500 text-xs font-bold">VS</span>{' '}
+              {poolById.get(suggestion.pairs[0].away_registration_id)?.team.name}
+            </p>
+          </div>
+
+          {suggestion.target_round ? (
+            <Select
+              label="¿Dónde crearlo?"
+              value={addToFinalRound ? 'target' : 'new'}
+              onChange={(e) => setAddToFinalRound(e.target.value === 'target')}
+            >
+              <option value="target">Agregarlo a la ronda «{suggestion.target_round.name}»</option>
+              <option value="new">Crear una ronda aparte</option>
+            </Select>
+          ) : (
+            <p className="text-xs text-slate-400">Se creará en una ronda aparte (en borrador).</p>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {!(suggestion.target_round && addToFinalRound) && (
+              <Input label="Nombre de la ronda" value={name} onChange={(e) => setName(e.target.value)} />
+            )}
+            <Input label="Fecha" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input label="Hora" type="time" value={matchTime} onChange={(e) => setMatchTime(e.target.value)} />
+            <Input label="Cancha (opcional)" value={venue} onChange={(e) => setVenue(e.target.value)} />
+          </div>
+
+          <p className="text-xs text-slate-400">
+            Es una eliminatoria: no puede terminar empatada y, si empata, se define por penales. No cuenta en las tablas
+            de los grupos ni cambia quién es el campeón.
+          </p>
+        </>
+      )}
+
       {error && (
         <p role="alert" className="text-sm text-red-400">
           {error}
@@ -273,7 +381,7 @@ export const KnockoutWizard: React.FC<KnockoutWizardProps> = ({ tournamentId, ro
         </Button>
         {suggestion?.ready && (
           <Button loading={busy} onClick={submit}>
-            Crear ronda
+            {isThirdMode ? 'Crear partido' : 'Crear ronda'}
           </Button>
         )}
       </div>

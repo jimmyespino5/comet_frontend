@@ -22,7 +22,7 @@ import { GenerateForm } from '../components/calendar/GenerateForm';
 import type { GeneratePayload } from '../components/calendar/GenerateForm';
 import { GroupsManager } from '../components/calendar/GroupsManager';
 import { KnockoutWizard } from '../components/knockout/KnockoutWizard';
-import type { KnockoutRoundPayload } from '../types/knockout';
+import type { KnockoutRoundPayload, ThirdPlacePayload } from '../types/knockout';
 import type { LiveGame } from '../types/live';
 import { MatchChronicle } from '../components/live/MatchChronicle';
 
@@ -262,6 +262,19 @@ export const CalendarManagement: React.FC = () => {
       const response = await api.post(`/api/tournaments/${tournamentId}/knockout/rounds`, payload);
       message = response.data.message;
     }, 'No se pudo crear la ronda de la fase final.');
+    if (ok) {
+      setKnockoutOpen(false);
+      alert(message);
+    }
+    return ok;
+  };
+
+  const createThirdPlace = async (payload: ThirdPlacePayload): Promise<boolean> => {
+    let message = '';
+    const ok = await run(async () => {
+      const response = await api.post(`/api/tournaments/${tournamentId}/knockout/third-place`, payload);
+      message = response.data.message;
+    }, 'No se pudo crear el partido por el tercer puesto.');
     if (ok) {
       setKnockoutOpen(false);
       alert(message);
@@ -520,6 +533,7 @@ export const CalendarManagement: React.FC = () => {
             tournamentId={tournamentId}
             rounds={rounds}
             onSubmit={createKnockoutRound}
+            onSubmitThirdPlace={createThirdPlace}
             onCancel={() => setKnockoutOpen(false)}
           />
         )}
