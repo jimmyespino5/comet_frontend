@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button, FileInput, Input, Select } from '../ui';
 import { POSITIONS, DEFAULT_POSITION } from '../../constants/positions';
@@ -22,12 +22,11 @@ interface PlayerFormProps {
   onSubmit: (data: FormData) => Promise<boolean>;
 }
 
-/** Formulario único para inscribir jugadores; lo usan Equipos e Inscripción. */
-export const PlayerForm: React.FC<PlayerFormProps> = ({ submitLabel, onSubmit }) => {
+const PlayerFormFields: React.FC<PlayerFormProps & { focusFirst: boolean }> = ({ submitLabel, onSubmit, focusFirst }) => {
   const {
     register,
     handleSubmit,
-    reset,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<PlayerFormValues>({
     defaultValues: {
@@ -53,9 +52,14 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ submitLabel, onSubmit })
     const photo = values.photo?.[0];
     if (photo) formData.append('photo', photo);
 
-    const saved = await onSubmit(formData);
-    if (saved) reset();
+    // No se limpia el formulario desde aquí: lo hace el componente de afuera volviéndolo a montar
+    await onSubmit(formData);
   };
+
+  // Tras guardar un jugador, el cursor vuelve al nombre para seguir registrando
+  useEffect(() => {
+    if (focusFirst) setFocus('first_name');
+  }, [focusFirst, setFocus]);
 
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>
@@ -112,5 +116,39 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ submitLabel, onSubmit })
         {submitLabel}
       </Button>
     </form>
+  );
+};
+
+/**
+ * Formulario único para inscribir jugadores; lo usan Equipos e Inscripción.
+ *
+ * Después de cada jugador guardado, el formulario se vuelve a montar desde cero (cambia su `key`) en vez de
+ * usar reset() dentro del envío: así siempre queda limpio y se pueden registrar jugadores seguidos sin salir.
+ */
+export const PlayerForm: React.FC<PlayerFormProps> = ({ submitLabel, onSubmit }) => {
+  const [formKey, setFormKey] = useState(0);
+  const [savedName, setSavedName] = useState<string | null>(null);
+
+  const saveAndRestart = async (formData: FormData): Promise<boolean> => {
+    setSavedName(null);
+    const saved = await onSubmit(formData);
+
+    if (saved) {
+      setSavedName(`${formData.get('first_name') ?? ''} ${formData.get('last_name') ?? ''}`.trim());
+      setFormKey((key) => key + 1);
+    }
+
+    return saved;
+  };
+
+  return (
+    <div className="space-y-4">
+      {savedName && (
+        <p role="status" className="text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3">
+          ✓ {savedName} se agregó a la nómina. Ya puedes registrar otro jugador.
+        </p>
+      )}
+      <PlayerFormFields key={formKey} submitLabel={submitLabel} onSubmit={saveAndRestart} focusFirst={formKey > 0} />
+    </div>
   );
 };

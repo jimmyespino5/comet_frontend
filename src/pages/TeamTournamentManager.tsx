@@ -112,7 +112,6 @@ export const TeamTournamentManager: React.FC = () => {
       // Recargamos la plantilla del torneo para que el jugador nuevo aparezca en la lista
       await fetchTeamRoster(selectedTeam.id, Number(selectedTournamentId));
 
-      alert('Jugador agregado a la nómina con éxito.');
       return true;
     } catch (err: any) {
       console.error('Error detallado del backend:', err.response?.data);
