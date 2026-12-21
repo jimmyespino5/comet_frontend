@@ -96,6 +96,7 @@ const GameLine: React.FC<{ game: DashGame; onChronicle?: (id: number) => void }>
         <div className="mt-1 flex items-center gap-2 flex-wrap text-xs text-slate-400">
           <span>{game.round_name}</span>
           {game.venue && <span>· {game.venue}</span>}
+          {game.is_overdue && <Badge tone="red">Fecha vencida</Badge>}
           {game.is_mine && <Badge tone="emerald">Tu equipo</Badge>}
           {game.decides_winner && <Badge tone="amber">Eliminatoria</Badge>}
         </div>
@@ -403,6 +404,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onNavigate
                         Próximo: <span className="text-white">{team.next_game.home_team.name} vs {team.next_game.away_team.name}</span>
                         <br />
                         {formatMatchDay(team.next_game.scheduled_at)} · {formatMatchTime(team.next_game.scheduled_at)}
+                        {team.next_game.is_overdue && <span className="text-red-300"> · fecha vencida, pendiente</span>}
                       </p>
                     )}
                   </li>

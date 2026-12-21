@@ -23,6 +23,8 @@ export interface DashGame {
   away_team: DashTeam;
   /** Juega alguno de los equipos del usuario */
   is_mine: boolean;
+  /** Programado con fecha ya pasada y sin jugarse */
+  is_overdue: boolean;
 }
 
 export type DashTab = 'matches' | 'standings' | 'finances' | 'tournaments' | 'teams' | 'registration';
