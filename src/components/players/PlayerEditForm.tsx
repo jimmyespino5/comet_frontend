@@ -6,6 +6,8 @@ import { POSITIONS } from '../../constants/positions';
 interface PlayerEditFormProps {
   player: any;
   isAdmin: boolean;
+  /** El jugador está en la plantilla del torneo en proceso: solo entonces se puede cambiar su dorsal */
+  canEditJersey: boolean;
   /** Recibe el FormData (con _method=PUT) y devuelve true si se guardó */
   onSubmit: (data: FormData) => Promise<boolean>;
   onCancel: () => void;
@@ -17,6 +19,7 @@ interface PlayerEditValues {
   dni: string;
   birth_date: string;
   position: string;
+  jersey_number: string;
   photo: FileList;
 }
 
@@ -29,7 +32,7 @@ const LOCKED_HINT = 'Ya registrado: solo un administrador puede modificarlo';
  *  - Delegado: solo puede completar los datos vacíos; lo que ya tiene valor queda bloqueado
  *    (el backend aplica la misma regla, esto es solo para que la pantalla lo deje claro).
  */
-export const PlayerEditForm: React.FC<PlayerEditFormProps> = ({ player, isAdmin, onSubmit, onCancel }) => {
+export const PlayerEditForm: React.FC<PlayerEditFormProps> = ({ player, isAdmin, canEditJersey, onSubmit, onCancel }) => {
   const isLocked = (value: unknown) => !isAdmin && !!value;
   const locked = {
     first_name: isLocked(player.first_name),
@@ -38,7 +41,10 @@ export const PlayerEditForm: React.FC<PlayerEditFormProps> = ({ player, isAdmin,
     birth_date: isLocked(player.birth_date),
     position: isLocked(player.position),
     photo: isLocked(player.photo_path),
+    // El dorsal es de la plantilla del torneo: el delegado solo puede ponerlo si está vacío
+    jersey: !canEditJersey || isLocked(player.jersey_number),
   };
+  const currentJersey = player.jersey_number != null ? String(player.jersey_number) : '';
   const hasEditableFields = Object.values(locked).some((isFieldLocked) => !isFieldLocked);
 
   const {
@@ -52,6 +58,7 @@ export const PlayerEditForm: React.FC<PlayerEditFormProps> = ({ player, isAdmin,
       dni: player.dni ?? '',
       birth_date: toDateInput(player.birth_date),
       position: player.position ?? '',
+      jersey_number: currentJersey,
     },
   });
 
@@ -65,6 +72,11 @@ export const PlayerEditForm: React.FC<PlayerEditFormProps> = ({ player, isAdmin,
     if (!locked.dni) formData.append('dni', values.dni.trim());
     if (!locked.birth_date && values.birth_date) formData.append('birth_date', values.birth_date);
     if (!locked.position && values.position) formData.append('position', values.position);
+
+    // El dorsal va en el mismo envío; la pantalla lo separa porque se guarda en la plantilla, no en el jugador
+    if (!locked.jersey && values.jersey_number.trim() !== currentJersey) {
+      formData.append('jersey_number', values.jersey_number.trim());
+    }
 
     const photo = values.photo?.[0];
     if (!locked.photo && photo) formData.append('photo', photo);
@@ -127,6 +139,25 @@ export const PlayerEditForm: React.FC<PlayerEditFormProps> = ({ player, isAdmin,
           {locked.position && <span className="text-slate-400 text-xs mt-1 block">{LOCKED_HINT}</span>}
         </div>
       </div>
+
+      <Input
+        label="Dorsal (#)"
+        type="number"
+        min={1}
+        max={99}
+        disabled={locked.jersey}
+        hint={
+          !canEditJersey
+            ? 'Se puede cambiar cuando hay un torneo en proceso y el jugador está inscrito en él'
+            : locked.jersey
+              ? 'Ya asignado: solo un administrador puede cambiarlo'
+              : 'Número entre 1 y 99, distinto al de sus compañeros'
+        }
+        error={errors.jersey_number?.message}
+        {...register('jersey_number', {
+          validate: (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 99) || 'Debe ser un número entre 1 y 99',
+        })}
+      />
 
       <FileInput
         label="Fotografía del jugador"

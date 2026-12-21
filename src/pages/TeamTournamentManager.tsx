@@ -3,6 +3,9 @@ import { api } from '../services/api';
 import type {Player} from '../types/auth'
 import { PlayerForm } from '../components/players/PlayerForm';
 import { addPlayer } from '../services/players';
+
+// Los jugadores dados de baja ya no forman parte de la plantilla que se muestra
+const isRosterActive = (player: any) => player.pivot?.is_active !== false && player.is_active !== false;
 import { positionLabel } from '../constants/positions';
 
 export const TeamTournamentManager: React.FC = () => {
@@ -206,8 +209,8 @@ export const TeamTournamentManager: React.FC = () => {
             </div>
           </div> */}
           <div className="space-y-2 max-h-48 overflow-y-auto">
-            {teamPlayers.length > 0 ? (
-              teamPlayers.map((player) => (
+            {teamPlayers.filter(isRosterActive).length > 0 ? (
+              teamPlayers.filter(isRosterActive).map((player) => (
                 <div key={player.id} className="flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-xs text-white">
                   <div>
                     <p className="font-bold">{player.first_name} {player.last_name}</p>
