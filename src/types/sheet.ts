@@ -1,5 +1,5 @@
 import type { CalendarGame } from './calendar';
-import type { Currency, PaymentMethod, PaymentStatus } from './finance';
+import type { Currency, PaymentConcept, PaymentMethod, PaymentStatus, Statement } from './finance';
 
 export type CardType = 'yellow' | 'red' | 'blue';
 export type GoalType = 'normal' | 'penalty' | 'own_goal';
@@ -42,6 +42,11 @@ export interface TeamStats {
 
 export interface SheetPayment {
   id: number;
+  /** team = pago del equipo; card = pago de una multa por tarjeta */
+  kind: 'team' | 'card';
+  concept: PaymentConcept;
+  /** El usuario actual puede anularlo (admin: cualquiera; mesa técnica: lo que registró hoy) */
+  can_void: boolean;
   currency: Currency;
   method: PaymentMethod;
   amount: number;
@@ -67,6 +72,8 @@ export interface TeamFinance {
   last_exchange_rate: number | null;
   payments: SheetPayment[];
   fines: SheetFine[];
+  /** Estado de cuenta completo del equipo: sirve para cobrar cualquier concepto desde la planilla */
+  statement: Statement | null;
 }
 
 export interface SheetTeam {

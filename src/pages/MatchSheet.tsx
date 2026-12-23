@@ -2,16 +2,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { GAME_STATUS } from '../constants/matchStatus';
 import { formatMatchDay, formatMatchTime } from '../utils/matchDate';
-import type { CardType, LineupEntry, SheetData, SheetTeam, TeamStats } from '../types/sheet';
+import type { CardType, LineupEntry, SheetData, SheetPayment, SheetTeam, TeamStats } from '../types/sheet';
 import { Badge, Button, Modal } from '../components/ui';
 import { MatchInfoPanel } from '../components/sheet/MatchInfoPanel';
 import { TeamSheetPanel } from '../components/sheet/TeamSheetPanel';
 import { LineupForm } from '../components/sheet/LineupForm';
 import { EventForm } from '../components/sheet/EventForm';
 import { PenaltiesPanel } from '../components/sheet/PenaltiesPanel';
-import { PaymentLinesForm } from '../components/finance/PaymentLinesForm';
+import { AdminPaymentForm } from '../components/finance/AdminPaymentForm';
+import type { AdminPaymentPayload } from '../components/finance/AdminPaymentForm';
 import { FineForm } from '../components/finance/FineForm';
-import type { PaymentLinePayload } from '../types/finance';
 import type { EventDraft, EventPayload } from '../components/sheet/EventForm';
 
 const CARD_LABEL: Record<CardType, string> = { yellow: '🟨 Amarilla', blue: '🟦 Doble amarilla', red: '🟥 Roja' };
@@ -83,10 +83,10 @@ export const MatchSheet: React.FC<MatchSheetProps> = ({ gameId, onBack }) => {
     return ok;
   };
 
-  const savePayment = async (lines: PaymentLinePayload[]) => {
+  const savePayment = async (payload: AdminPaymentPayload) => {
     if (!payTeam) return false;
     const ok = await mutate(
-      () => api.post(`${base}/teams/${payTeam.registration_id}/payments`, { lines }),
+      () => api.post(`${base}/teams/${payTeam.registration_id}/payments`, payload),
       'No se pudo registrar el pago.'
     );
     if (ok) setPayTeam(null);
@@ -100,9 +100,12 @@ export const MatchSheet: React.FC<MatchSheetProps> = ({ gameId, onBack }) => {
     return ok;
   };
 
-  const voidPayment = async (id: number) => {
+  const voidPayment = async (payment: SheetPayment) => {
     if (!window.confirm('¿Anular este pago?')) return;
-    await mutate(() => api.delete(`${base}/payments/${id}`), 'No se pudo anular el pago.');
+    await mutate(
+      () => api.delete(`${base}/payments/${payment.id}`, { params: { kind: payment.kind } }),
+      'No se pudo anular el pago.'
+    );
   };
 
   const removeFine = async (id: number) => {
@@ -395,18 +398,22 @@ export const MatchSheet: React.FC<MatchSheetProps> = ({ gameId, onBack }) => {
       <Modal
         open={!!payTeam}
         onClose={() => setPayTeam(null)}
-        title="Pago del arbitraje"
+        title="Registrar cobro"
         description={payTeam?.team.name}
         size="lg"
       >
-        {payTeam && (
-          <PaymentLinesForm
-            suggestedUsd={payTeam.finance.due_usd}
-            lastRate={payTeam.finance.last_exchange_rate}
-            onSubmit={savePayment}
-            onCancel={() => setPayTeam(null)}
-          />
-        )}
+        {payTeam &&
+          (payTeam.finance.statement ? (
+            <AdminPaymentForm
+              statement={payTeam.finance.statement}
+              lastRate={payTeam.finance.last_exchange_rate}
+              defaultMatchId={gameId}
+              onSubmit={savePayment}
+              onCancel={() => setPayTeam(null)}
+            />
+          ) : (
+            <p className="text-sm text-slate-400">No se pudo cargar el estado de cuenta de este equipo.</p>
+          ))}
       </Modal>
 
       <Modal open={!!fineTeam} onClose={() => setFineTeam(null)} title="Multa al equipo" description={fineTeam?.team.name}>

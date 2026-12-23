@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import type { CardType, SheetCard, SheetGoal, SheetTeam, TeamStats } from '../../types/sheet';
+import type { CardType, SheetCard, SheetGoal, SheetPayment, SheetTeam, TeamStats } from '../../types/sheet';
 import { Badge, Button } from '../ui';
-import { METHOD_LABEL, describeAmount, formatUsd } from '../../constants/payments';
+import { CONCEPT_LABEL, METHOD_LABEL, describeAmount, formatUsd } from '../../constants/payments';
 
 interface TeamSheetPanelProps {
   team: SheetTeam;
@@ -14,7 +14,7 @@ interface TeamSheetPanelProps {
   onEvent: (kind: 'goal' | 'card', team: SheetTeam, playerId: number, presetCard?: CardType) => void;
   onPay: (team: SheetTeam) => void;
   onFine: (team: SheetTeam) => void;
-  onVoidPayment: (paymentId: number) => void;
+  onVoidPayment: (payment: SheetPayment) => void;
   onRemoveFine: (fineId: number) => void;
 }
 
@@ -210,7 +210,7 @@ export const TeamSheetPanel: React.FC<TeamSheetPanelProps> = ({
         </Button>
       </div>
 
-      {/* Arbitraje ("Canceló") y multas */}
+      {/* Cobros (arbitraje con su "Canceló", inscripción, tarjetas...) y multas */}
       <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
@@ -222,10 +222,13 @@ export const TeamSheetPanel: React.FC<TeamSheetPanelProps> = ({
               ) : (
                 <Badge tone="amber">Pendiente {formatUsd(finance.due_usd)}</Badge>
               ))}
+            {finance.statement && finance.statement.total_due > 0.005 && (
+              <Badge tone="red">Debe en total {formatUsd(finance.statement.total_due)}</Badge>
+            )}
           </div>
-          {!disabled && finance.referee_fee > 0 && !finance.paid && (
+          {!disabled && (
             <Button size="sm" onClick={() => onPay(team)}>
-              💵 Registrar pago
+              💵 Cobrar
             </Button>
           )}
         </div>
@@ -233,15 +236,16 @@ export const TeamSheetPanel: React.FC<TeamSheetPanelProps> = ({
         {finance.payments.length > 0 && (
           <ul className="divide-y divide-slate-800">
             {finance.payments.map((payment) => (
-              <li key={payment.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+              <li key={`${payment.kind}-${payment.id}`} className="flex items-center justify-between gap-2 py-1.5 text-xs">
                 <span className="text-slate-300">
-                  {METHOD_LABEL[payment.method]} · {describeAmount(payment)}
+                  <span className="text-white font-semibold">{CONCEPT_LABEL[payment.concept]}</span> · {METHOD_LABEL[payment.method]} ·{' '}
+                  {describeAmount(payment)}
                   {payment.reference_number ? ` · Ref. ${payment.reference_number}` : ''}
                 </span>
-                {!disabled && (
+                {!disabled && payment.can_void && (
                   <button
                     type="button"
-                    onClick={() => onVoidPayment(payment.id)}
+                    onClick={() => onVoidPayment(payment)}
                     aria-label="Anular este pago"
                     className="w-7 h-7 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                   >
